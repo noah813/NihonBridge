@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NihonBridge｜日語影片轉中文字幕</title>
+  <meta name="description" content="NihonBridge 使用 AI 技術自動將日語影片轉換為繁體中文字幕 SRT 檔案，快速、準確、免費。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Noto+Serif+JP:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- 背景裝飾 -->
+  <div class="bg-overlay"></div>
+  <canvas id="sakura-canvas"></canvas>
+
+  <!-- 頁首 -->
+  <header class="header">
+    <div class="header-inner">
+      <div class="logo">
+        <span class="logo-kanji">日</span>
+        <div class="logo-text">
+          <span class="logo-main">NihonBridge</span>
+          <span class="logo-sub">日語影片字幕轉換</span>
+        </div>
+      </div>
+      <nav class="header-nav">
+        <span class="badge-ai">AI 驅動</span>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主內容 -->
+  <main class="main">
+
+    <!-- 英雄區塊 -->
+    <section class="hero">
+      <div class="hero-content">
+        <h1 class="hero-title">
+          <span class="hero-title-ja">日本語</span>
+          <span class="hero-arrow">→</span>
+          <span class="hero-title-zh">繁體中文字幕</span>
+        </h1>
+        <p class="hero-desc">
+          上傳日語影片，AI 自動辨識語音、翻譯成繁體中文，並輸出標準 <code>.srt</code> 字幕檔
+        </p>
+        <div class="hero-steps">
+          <div class="step">
+            <span class="step-icon">🎬</span>
+            <span>上傳影片</span>
+          </div>
+          <div class="step-divider">──</div>
+          <div class="step">
+            <span class="step-icon">🎙️</span>
+            <span>AI 辨識</span>
+          </div>
+          <div class="step-divider">──</div>
+          <div class="step">
+            <span class="step-icon">🌸</span>
+            <span>翻譯中文</span>
+          </div>
+          <div class="step-divider">──</div>
+          <div class="step">
+            <span class="step-icon">📄</span>
+            <span>下載 SRT</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 工作區塊 -->
+    <section class="workspace">
+
+      <!-- Gemini API Key 設定卡片 -->
+      <div class="card" id="apikey-card">
+        <div class="card-header" id="apikey-header" style="cursor:pointer" role="button" tabindex="0"
+             aria-expanded="false" aria-controls="apikey-body">
+          <h2 class="card-title">
+            <span class="card-icon">🔑</span> Gemini API Key
+            <span class="apikey-optional">（選填，不填則使用 Google Translate）</span>
+          </h2>
+          <div class="apikey-header-right">
+            <span class="engine-badge" id="engine-badge">Google Translate</span>
+            <span class="apikey-chevron" id="apikey-chevron">▼</span>
+          </div>
+        </div>
+        <div class="card-body apikey-body" id="apikey-body" hidden>
+          <p class="apikey-desc">
+            輸入 Gemini API Key 可啟用更精準的 AI 翻譯。Key 僅在本次瀏覽器工作階段保留，不會傳送至其他地方。
+            <a class="apikey-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">
+              取得免費 API Key →
+            </a>
+          </p>
+
+          <div class="apikey-input-wrap">
+            <input
+              type="password"
+              id="apikey-input"
+              class="apikey-input"
+              placeholder="AIzaSy..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button class="apikey-eye" id="apikey-eye" type="button" title="顯示/隱藏 Key" aria-label="顯示 API Key">
+              👁️
+            </button>
+          </div>
+
+          <!-- 模型選擇 -->
+          <div class="model-row">
+            <label class="model-label" for="model-input">模型</label>
+            <div class="model-input-wrap">
+              <input
+                type="text"
+                id="model-input"
+                class="model-input"
+                placeholder="gemini-3.1-flash-lite"
+                value=""
+                autocomplete="off"
+                list="model-suggestions"
+                spellcheck="false"
+              />
+              <datalist id="model-suggestions">
+                <option value="gemini-3.1-flash-lite">
+                <option value="gemini-3.1-flash">
+                <option value="gemini-3.1-pro">
+                <option value="gemini-2.5-flash-lite">
+                <option value="gemini-2.5-flash">
+                <option value="gemini-2.5-pro">
+              </datalist>
+            </div>
+            <span class="model-hint">留空使用預設：gemini-3.1-flash-lite</span>
+          </div>
+
+          <div class="apikey-actions">
+            <button class="btn btn-outline btn-sm" id="apikey-validate-btn" type="button">
+              驗證 Key
+            </button>
+            <button class="btn btn-ghost btn-sm" id="apikey-clear-btn" type="button">
+              清除
+            </button>
+            <span class="apikey-status" id="apikey-status"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 上傳卡片 -->
+
+      <div class="card" id="upload-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-icon">📁</span> 上傳影片
+          </h2>
+        </div>
+        <div class="card-body">
+          <div class="drop-zone" id="drop-zone" role="button" tabindex="0"
+               aria-label="點擊或拖曳影片至此區域">
+            <div class="drop-zone-inner">
+              <div class="drop-icon" id="drop-icon">
+                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="32" cy="32" r="30" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/>
+                  <path d="M32 20 L32 44 M22 30 L32 20 L42 30" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <p class="drop-title">拖曳影片至此，或點擊選擇</p>
+              <p class="drop-hint">支援 MP4、AVI、MOV、MKV、WebM（建議 < 500MB）</p>
+              <button class="btn btn-outline" id="browse-btn" type="button">
+                選擇檔案
+              </button>
+            </div>
+            <input type="file" id="file-input" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v" hidden />
+          </div>
+
+          <!-- 已選擇的檔案資訊 -->
+          <div class="file-info" id="file-info" hidden>
+            <div class="file-info-inner">
+              <span class="file-icon">🎞️</span>
+              <div class="file-details">
+                <span class="file-name" id="file-name"></span>
+                <span class="file-size" id="file-size"></span>
+              </div>
+              <button class="file-remove" id="file-remove" title="移除檔案">✕</button>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full" id="start-btn" disabled type="button">
+            <span class="btn-icon">✨</span>
+            開始生成字幕
+          </button>
+        </div>
+      </div>
+
+      <!-- 進度卡片 -->
+      <div class="card card-hidden" id="progress-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-icon">⚙️</span> 處理進度
+          </h2>
+          <span class="status-badge" id="status-badge">處理中</span>
+        </div>
+        <div class="card-body">
+
+          <!-- 階段指示器 -->
+          <div class="stages" id="stages">
+            <div class="stage" data-stage="1">
+              <div class="stage-dot"></div>
+              <div class="stage-info">
+                <span class="stage-name">載入 AI 模型</span>
+              </div>
+            </div>
+            <div class="stage-line"></div>
+            <div class="stage" data-stage="2">
+              <div class="stage-dot"></div>
+              <div class="stage-info">
+                <span class="stage-name">辨識日語語音</span>
+              </div>
+            </div>
+            <div class="stage-line"></div>
+            <div class="stage" data-stage="3">
+              <div class="stage-dot"></div>
+              <div class="stage-info">
+                <span class="stage-name">翻譯成繁體中文</span>
+              </div>
+            </div>
+            <div class="stage-line"></div>
+            <div class="stage" data-stage="4">
+              <div class="stage-dot"></div>
+              <div class="stage-info">
+                <span class="stage-name">產生字幕檔案</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 進度條 -->
+          <div class="progress-wrap">
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+              <div class="progress-glow" id="progress-glow"></div>
+            </div>
+            <div class="progress-meta">
+              <span class="progress-stage" id="progress-stage">準備中...</span>
+              <span class="progress-pct" id="progress-pct">0%</span>
+            </div>
+          </div>
+
+          <!-- 錯誤訊息 -->
+          <div class="error-box" id="error-box" hidden>
+            <span class="error-icon">⚠️</span>
+            <span id="error-msg"></span>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 完成卡片 -->
+      <div class="card card-hidden" id="result-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-icon">🎉</span> 字幕生成完成
+          </h2>
+          <span class="status-badge status-success">完成</span>
+        </div>
+        <div class="card-body">
+
+          <div class="result-stats" id="result-stats">
+            <div class="stat">
+              <span class="stat-value" id="stat-segments">—</span>
+              <span class="stat-label">字幕段落</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
+              <span class="stat-value" id="stat-filename">—</span>
+              <span class="stat-label">輸出檔名</span>
+            </div>
+          </div>
+
+          <!-- SRT 預覽 -->
+          <div class="srt-preview-wrap">
+            <div class="srt-preview-header">
+              <span>字幕預覽</span>
+              <button class="btn-copy" id="copy-btn" type="button">複製全文</button>
+            </div>
+            <pre class="srt-preview" id="srt-preview"></pre>
+          </div>
+
+          <div class="result-actions">
+            <button class="btn btn-primary" id="download-btn" type="button">
+              <span>⬇️</span> 下載 SRT 字幕
+            </button>
+            <button class="btn btn-ghost" id="reset-btn" type="button">
+              <span>🔄</span> 轉換另一個影片
+            </button>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- 影片預覽卡片 -->
+      <div class="card card-hidden" id="video-card">
+        <div class="card-header">
+          <h2 class="card-title">
+            <span class="card-icon">🎬</span> 影片預覽（含中文字幕）
+          </h2>
+          <div class="video-header-actions">
+            <label class="sub-toggle" id="sub-toggle-label">
+              <input type="checkbox" id="sub-toggle" checked />
+              <span class="sub-toggle-track">
+                <span class="sub-toggle-thumb"></span>
+              </span>
+              <span>字幕</span>
+            </label>
+          </div>
+        </div>
+        <div class="card-body video-card-body">
+
+          <!-- 影片播放器 -->
+          <div class="video-wrap">
+            <video id="preview-video" controls preload="metadata" crossorigin="anonymous">
+              <track id="preview-track" kind="subtitles" srclang="zh-TW" label="繁體中文" default />
+              您的瀏覽器不支援 HTML5 影片播放
+            </video>
+            <!-- 字幕當前文字疊加（備援顯示） -->
+            <div class="subtitle-overlay" id="subtitle-overlay"></div>
+          </div>
+
+          <!-- 字幕即時顯示 -->
+          <div class="now-playing-sub" id="now-playing-sub">
+            <span class="now-playing-label">🈶 當前字幕</span>
+            <span class="now-playing-text" id="now-playing-text">—</span>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+
+    <!-- 說明區塊 -->
+    <section class="info-section">
+      <h2 class="info-title">技術說明</h2>
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="info-icon">🤖</div>
+          <h3>faster-whisper</h3>
+          <p>業界領先的語音辨識模型，對日語有極佳的辨識準確率，速度比原版 Whisper 快約 4 倍</p>
+        </div>
+        <div class="info-card">
+          <div class="info-icon">🌐</div>
+          <h3>Google 翻譯引擎</h3>
+          <p>利用 Google 翻譯 API 將日文字幕精確轉換為繁體中文</p>
+        </div>
+        <div class="info-card">
+          <div class="info-icon">🔒</div>
+          <h3>本地端處理</h3>
+          <p>影片在本機伺服器處理，轉換完成後自動刪除，保護隱私</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾 -->
+  <footer class="footer">
+    <p>NihonBridge &copy; 2026 · Powered by faster-whisper + Gemini / Google Translate</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
