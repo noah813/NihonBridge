@@ -43,7 +43,7 @@
           <span class="hero-title-zh">繁體中文字幕</span>
         </h1>
         <p class="hero-desc">
-          上傳日語影片，AI 自動辨識語音、翻譯成繁體中文，並輸出標準 <code>.srt</code> 字幕檔
+          上傳日語影片，AI 自動辨識語音、翻譯成繁體中文，一鍵下載含中文字幕 MP4 影片或 <code>.srt</code> 字幕檔
         </p>
         <div class="hero-steps">
           <div class="step">
@@ -62,8 +62,13 @@
           </div>
           <div class="step-divider">──</div>
           <div class="step">
-            <span class="step-icon">📄</span>
-            <span>下載 SRT</span>
+            <span class="step-icon">🎞️</span>
+            <span>燒錄字幕</span>
+          </div>
+          <div class="step-divider">──</div>
+          <div class="step">
+            <span class="step-icon">⬇️</span>
+            <span>下載影片/SRT</span>
           </div>
         </div>
       </div>
@@ -72,81 +77,158 @@
     <!-- 工作區塊 -->
     <section class="workspace">
 
-      <!-- Gemini API Key 設定卡片 -->
+      <!-- 系統硬體警告 Banner（僅在無 GPU / 使用 CPU 時顯示） -->
+      <div class="system-warning-banner" id="system-cpu-warning" hidden>
+        <span class="warning-icon">⚠️</span>
+        <div class="warning-content">
+          <strong>未檢測到可用 NVIDIA GPU（目前使用 CPU 模式）</strong>
+          <p>語音辨識將以 CPU 進行，速度可能較慢。如本機配有 NVIDIA 顯卡，請確認 CUDA 驅動設定。</p>
+        </div>
+      </div>
+
+      <!-- AI 翻譯引擎設定卡片 -->
       <div class="card" id="apikey-card">
         <div class="card-header" id="apikey-header" style="cursor:pointer" role="button" tabindex="0"
              aria-expanded="false" aria-controls="apikey-body">
           <h2 class="card-title">
-            <span class="card-icon">🔑</span> Gemini API Key
-            <span class="apikey-optional">（選填，不填則使用 Google Translate）</span>
+            <span class="card-icon">🧠</span> AI 翻譯引擎設定
+            <span class="apikey-optional">（預設使用本地 Ollama Qwen 2.5 7B）</span>
           </h2>
           <div class="apikey-header-right">
-            <span class="engine-badge" id="engine-badge">Google Translate</span>
+            <span class="engine-badge ollama" id="engine-badge">🦙 Ollama (qwen2.5:7b)</span>
             <span class="apikey-chevron" id="apikey-chevron">▼</span>
           </div>
         </div>
         <div class="card-body apikey-body" id="apikey-body" hidden>
-          <p class="apikey-desc">
-            輸入 Gemini API Key 可啟用更精準的 AI 翻譯。Key 僅在本次瀏覽器工作階段保留，不會傳送至其他地方。
-            <a class="apikey-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">
-              取得免費 API Key →
-            </a>
-          </p>
-
-          <div class="apikey-input-wrap">
-            <input
-              type="password"
-              id="apikey-input"
-              class="apikey-input"
-              placeholder="AIzaSy..."
-              autocomplete="off"
-              spellcheck="false"
-            />
-            <button class="apikey-eye" id="apikey-eye" type="button" title="顯示/隱藏 Key" aria-label="顯示 API Key">
-              👁️
+          <!-- 引擎切換 Tab -->
+          <div class="engine-tabs" role="tablist">
+            <button class="engine-tab active" id="tab-ollama" data-engine="ollama" type="button" role="tab">
+              <span>🦙</span> 本地 Ollama (推薦)
+            </button>
+            <button class="engine-tab" id="tab-gemini" data-engine="gemini" type="button" role="tab">
+              <span>🔑</span> Gemini API
+            </button>
+            <button class="engine-tab" id="tab-google" data-engine="google" type="button" role="tab">
+              <span>🌐</span> Google 翻譯
             </button>
           </div>
 
-          <!-- 模型選擇 -->
-          <div class="model-row">
-            <label class="model-label" for="model-input">模型</label>
-            <div class="model-input-wrap">
+          <!-- Ollama 設定面板 -->
+          <div class="engine-panel" id="panel-ollama">
+            <p class="apikey-desc">
+              使用本地運行的 Ollama 進行繁體中文翻譯，完全離線、免費且保障影音隱私。
+            </p>
+            <div class="model-row">
+              <label class="model-label" for="ollama-model-input">模型</label>
+              <div class="model-input-wrap">
+                <input
+                  type="text"
+                  id="ollama-model-input"
+                  class="model-input"
+                  placeholder="qwen2.5:7b"
+                  value="qwen2.5:7b"
+                  autocomplete="off"
+                  list="ollama-model-suggestions"
+                  spellcheck="false"
+                />
+                <datalist id="ollama-model-suggestions">
+                  <option value="qwen2.5:7b">
+                  <option value="qwen2.5:7b-instruct">
+                  <option value="qwen2.5-coder:7b">
+                  <option value="qwen2.5:14b">
+                  <option value="qwen2.5:32b">
+                </datalist>
+              </div>
+              <span class="model-hint">推薦：qwen2.5:7b</span>
+            </div>
+            <div class="model-row">
+              <label class="model-label" for="ollama-url-input">Host</label>
+              <div class="model-input-wrap">
+                <input
+                  type="text"
+                  id="ollama-url-input"
+                  class="model-input"
+                  placeholder="http://localhost:11434"
+                  value="http://localhost:11434"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+              </div>
+              <span class="model-hint">預設：http://localhost:11434</span>
+            </div>
+            <div class="apikey-actions">
+              <button class="btn btn-outline btn-sm" id="ollama-test-btn" type="button">
+                測試連線
+              </button>
+              <span class="apikey-status" id="ollama-status"></span>
+            </div>
+          </div>
+
+          <!-- Gemini 設定面板 -->
+          <div class="engine-panel" id="panel-gemini" hidden>
+            <p class="apikey-desc">
+              輸入 Gemini API Key 可啟用 Google 雲端 AI 翻譯。Key 僅保留在本次瀏覽器，不會儲存於伺服器。
+              <a class="apikey-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">
+                取得免費 API Key →
+              </a>
+            </p>
+            <div class="apikey-input-wrap">
               <input
-                type="text"
-                id="model-input"
-                class="model-input"
-                placeholder="gemini-3.1-flash-lite"
-                value=""
+                type="password"
+                id="apikey-input"
+                class="apikey-input"
+                placeholder="AIzaSy..."
                 autocomplete="off"
-                list="model-suggestions"
                 spellcheck="false"
               />
-              <datalist id="model-suggestions">
-                <option value="gemini-3.1-flash-lite">
-                <option value="gemini-3.1-flash">
-                <option value="gemini-3.1-pro">
-                <option value="gemini-2.5-flash-lite">
-                <option value="gemini-2.5-flash">
-                <option value="gemini-2.5-pro">
-              </datalist>
+              <button class="apikey-eye" id="apikey-eye" type="button" title="顯示/隱藏 Key" aria-label="顯示 API Key">
+                👁️
+              </button>
             </div>
-            <span class="model-hint">留空使用預設：gemini-3.1-flash-lite</span>
+            <div class="model-row">
+              <label class="model-label" for="model-input">模型</label>
+              <div class="model-input-wrap">
+                <input
+                  type="text"
+                  id="model-input"
+                  class="model-input"
+                  placeholder="gemini-3.1-flash-lite"
+                  value=""
+                  autocomplete="off"
+                  list="model-suggestions"
+                  spellcheck="false"
+                />
+                <datalist id="model-suggestions">
+                  <option value="gemini-3.1-flash-lite">
+                  <option value="gemini-3.1-flash">
+                  <option value="gemini-3.1-pro">
+                  <option value="gemini-2.5-flash-lite">
+                  <option value="gemini-2.5-flash">
+                </datalist>
+              </div>
+              <span class="model-hint">留空使用預設：gemini-3.1-flash-lite</span>
+            </div>
+            <div class="apikey-actions">
+              <button class="btn btn-outline btn-sm" id="apikey-validate-btn" type="button">
+                驗證 Key
+              </button>
+              <button class="btn btn-ghost btn-sm" id="apikey-clear-btn" type="button">
+                清除
+              </button>
+              <span class="apikey-status" id="apikey-status"></span>
+            </div>
           </div>
 
-          <div class="apikey-actions">
-            <button class="btn btn-outline btn-sm" id="apikey-validate-btn" type="button">
-              驗證 Key
-            </button>
-            <button class="btn btn-ghost btn-sm" id="apikey-clear-btn" type="button">
-              清除
-            </button>
-            <span class="apikey-status" id="apikey-status"></span>
+          <!-- Google 翻譯設定面板 -->
+          <div class="engine-panel" id="panel-google" hidden>
+            <p class="apikey-desc">
+              使用免費的 Google 翻譯（逐段翻譯），無需安裝額外模型或申請 API Key。
+            </p>
           </div>
         </div>
       </div>
 
       <!-- 上傳卡片 -->
-
       <div class="card" id="upload-card">
         <div class="card-header">
           <h2 class="card-title">
@@ -164,7 +246,7 @@
                 </svg>
               </div>
               <p class="drop-title">拖曳影片至此，或點擊選擇</p>
-              <p class="drop-hint">支援 MP4、AVI、MOV、MKV、WebM（建議 < 500MB）</p>
+              <p class="drop-hint">支援 MP4、AVI、MOV、MKV、WebM（建議 &lt; 500MB）</p>
               <button class="btn btn-outline" id="browse-btn" type="button">
                 選擇檔案
               </button>
@@ -184,9 +266,32 @@
             </div>
           </div>
 
-          <button class="btn btn-primary btn-full" id="start-btn" disabled type="button">
+          <!-- 輸出與燒錄設定 -->
+          <div class="video-options-box" id="video-options-box">
+            <div class="option-row">
+              <label class="toggle-control" for="burn-video-toggle">
+                <input type="checkbox" id="burn-video-toggle" checked />
+                <span class="toggle-track"><span class="toggle-thumb"></span></span>
+                <span class="toggle-label">
+                  <strong>🎬 燒錄中文字幕至影片（輸出含中文字幕 MP4 影片）</strong>
+                  <small>使用 FFmpeg 自動嵌入繁體中文字幕，任何手機、電視或社群播放器皆可正常顯示</small>
+                </span>
+              </label>
+            </div>
+            <div class="option-sub-row" id="burn-options-sub">
+              <label class="font-size-label" for="font-size-select">字幕字體大小：</label>
+              <select id="font-size-select" class="select-input">
+                <option value="16">16 px（小）</option>
+                <option value="20" selected>20 px（標準推薦）</option>
+                <option value="24">24 px（大）</option>
+                <option value="28">28 px（特大）</option>
+              </select>
+            </div>
+          </div>
+
+          <button class="btn btn-primary btn-full btn-start-action" id="start-btn" disabled type="button">
             <span class="btn-icon">✨</span>
-            開始生成字幕
+            開始生成字幕與影片
           </button>
         </div>
       </div>
@@ -201,33 +306,40 @@
         </div>
         <div class="card-body">
 
-          <!-- 階段指示器 -->
+          <!-- 階段指示器 (5 階段) -->
           <div class="stages" id="stages">
             <div class="stage" data-stage="1">
               <div class="stage-dot"></div>
               <div class="stage-info">
-                <span class="stage-name">載入 AI 模型</span>
+                <span class="stage-name">載入模型</span>
               </div>
             </div>
             <div class="stage-line"></div>
             <div class="stage" data-stage="2">
               <div class="stage-dot"></div>
               <div class="stage-info">
-                <span class="stage-name">辨識日語語音</span>
+                <span class="stage-name">日語辨識</span>
               </div>
             </div>
             <div class="stage-line"></div>
             <div class="stage" data-stage="3">
               <div class="stage-dot"></div>
               <div class="stage-info">
-                <span class="stage-name">翻譯成繁體中文</span>
+                <span class="stage-name">中文翻譯</span>
               </div>
             </div>
             <div class="stage-line"></div>
             <div class="stage" data-stage="4">
               <div class="stage-dot"></div>
               <div class="stage-info">
-                <span class="stage-name">產生字幕檔案</span>
+                <span class="stage-name">產生字幕</span>
+              </div>
+            </div>
+            <div class="stage-line"></div>
+            <div class="stage" data-stage="5">
+              <div class="stage-dot"></div>
+              <div class="stage-info">
+                <span class="stage-name">燒錄影片</span>
               </div>
             </div>
           </div>
@@ -244,6 +356,17 @@
             </div>
           </div>
 
+          <!-- 即時計時與裝置狀態列 -->
+          <div class="progress-timer-row">
+            <span class="timer-badge" id="progress-timer">⏱️ 處理耗時：00:00</span>
+            <span class="device-badge" id="progress-device-badge">⚡ CUDA 加速</span>
+          </div>
+
+          <!-- CPU 運算提示/警告 -->
+          <div class="progress-cpu-alert" id="progress-cpu-alert" hidden>
+            ⚠️ 目前為 CPU 運算模式，日語語音辨識耗時較長，請耐心等待...
+          </div>
+
           <!-- 錯誤訊息 -->
           <div class="error-box" id="error-box" hidden>
             <span class="error-icon">⚠️</span>
@@ -257,7 +380,7 @@
       <div class="card card-hidden" id="result-card">
         <div class="card-header">
           <h2 class="card-title">
-            <span class="card-icon">🎉</span> 字幕生成完成
+            <span class="card-icon">🎉</span> 字幕與影片生成完成
           </h2>
           <span class="status-badge status-success">完成</span>
         </div>
@@ -265,14 +388,30 @@
 
           <div class="result-stats" id="result-stats">
             <div class="stat">
+              <span class="stat-value" id="stat-time">—</span>
+              <span class="stat-label">總計耗時</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat">
               <span class="stat-value" id="stat-segments">—</span>
               <span class="stat-label">字幕段落</span>
             </div>
             <div class="stat-divider"></div>
             <div class="stat">
-              <span class="stat-value" id="stat-filename">—</span>
-              <span class="stat-label">輸出檔名</span>
+              <span class="stat-value" id="stat-filesize">—</span>
+              <span class="stat-label">影片大小</span>
             </div>
+          </div>
+
+          <!-- 耗時詳細分解 -->
+          <div class="time-breakdown" id="time-breakdown" hidden>
+            <span class="time-item" id="time-whisper">🎙️ 語音辨識：—</span>
+            <span class="time-sep">·</span>
+            <span class="time-item" id="time-translation">🌸 字幕翻譯：—</span>
+            <span class="time-sep">·</span>
+            <span class="time-item" id="time-burn">🎞️ 影片燒錄：—</span>
+            <span class="time-sep">·</span>
+            <span class="time-item" id="time-device">⚡ 運算裝置：—</span>
           </div>
 
           <!-- SRT 預覽 -->
@@ -284,9 +423,13 @@
             <pre class="srt-preview" id="srt-preview"></pre>
           </div>
 
+          <!-- 主要下載動作 -->
           <div class="result-actions">
-            <button class="btn btn-primary" id="download-btn" type="button">
-              <span>⬇️</span> 下載 SRT 字幕
+            <button class="btn btn-primary btn-lg" id="download-video-btn" type="button">
+              <span>🎬</span> 下載含字幕影片 (.mp4)
+            </button>
+            <button class="btn btn-outline" id="download-btn" type="button">
+              <span>📄</span> 下載 SRT 字幕檔
             </button>
             <button class="btn btn-ghost" id="reset-btn" type="button">
               <span>🔄</span> 轉換另一個影片
@@ -303,6 +446,9 @@
             <span class="card-icon">🎬</span> 影片預覽（含中文字幕）
           </h2>
           <div class="video-header-actions">
+            <button class="btn btn-outline btn-sm" id="preview-download-video-btn" type="button">
+              <span>⬇️</span> 下載含字幕影片
+            </button>
             <label class="sub-toggle" id="sub-toggle-label">
               <input type="checkbox" id="sub-toggle" checked />
               <span class="sub-toggle-track">
@@ -340,19 +486,19 @@
       <h2 class="info-title">技術說明</h2>
       <div class="info-grid">
         <div class="info-card">
-          <div class="info-icon">🤖</div>
-          <h3>faster-whisper</h3>
-          <p>業界領先的語音辨識模型，對日語有極佳的辨識準確率，速度比原版 Whisper 快約 4 倍</p>
+          <div class="info-icon">⚡</div>
+          <h3>faster-whisper (CUDA)</h3>
+          <p>GPU 硬體加速語音辨識模型，對日語有極高辨識準確率，推論速度極快</p>
         </div>
         <div class="info-card">
-          <div class="info-icon">🌐</div>
-          <h3>Google 翻譯引擎</h3>
-          <p>利用 Google 翻譯 API 將日文字幕精確轉換為繁體中文</p>
+          <div class="info-icon">🦙</div>
+          <h3>Ollama Qwen 2.5 7B</h3>
+          <p>本地開源大語言模型，具備優秀的日中翻譯理解力，完全離線且無隱私顧慮</p>
         </div>
         <div class="info-card">
           <div class="info-icon">🔒</div>
-          <h3>本地端處理</h3>
-          <p>影片在本機伺服器處理，轉換完成後自動刪除，保護隱私</p>
+          <h3>本地端全流程處理</h3>
+          <p>音訊辨識與翻譯皆可在本機完成，無資料外洩風險，轉換後自動清除暫存</p>
         </div>
       </div>
     </section>
@@ -361,7 +507,7 @@
 
   <!-- 頁尾 -->
   <footer class="footer">
-    <p>NihonBridge &copy; 2026 · Powered by faster-whisper + Gemini / Google Translate</p>
+    <p>NihonBridge &copy; 2026 · Powered by faster-whisper (CUDA) + Ollama Qwen 2.5 7B / Gemini</p>
   </footer>
 
   <script src="app.js"></script>

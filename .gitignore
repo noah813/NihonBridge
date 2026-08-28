@@ -13,3 +13,6 @@ wheels/
 # 暫存與輸出目錄
 uploads/
 outputs/
+fonts/
+*.ttf
+*.otf

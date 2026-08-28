@@ -32,12 +32,31 @@ const progressPct   = document.getElementById('progress-pct');
 const errorBox      = document.getElementById('error-box');
 const errorMsg      = document.getElementById('error-msg');
 
-const statSegments  = document.getElementById('stat-segments');
-const statFilename  = document.getElementById('stat-filename');
-const srtPreview    = document.getElementById('srt-preview');
-const copyBtn       = document.getElementById('copy-btn');
-const downloadBtn   = document.getElementById('download-btn');
-const resetBtn      = document.getElementById('reset-btn');
+const statTime        = document.getElementById('stat-time');
+const statSegments    = document.getElementById('stat-segments');
+const statFilesize    = document.getElementById('stat-filesize');
+const timeBreakdown   = document.getElementById('time-breakdown');
+const timeWhisper     = document.getElementById('time-whisper');
+const timeTranslation = document.getElementById('time-translation');
+const timeBurn        = document.getElementById('time-burn');
+const timeDevice      = document.getElementById('time-device');
+
+const systemCpuWarning    = document.getElementById('system-cpu-warning');
+const progressTimer       = document.getElementById('progress-timer');
+const progressDeviceBadge = document.getElementById('progress-device-badge');
+const progressCpuAlert    = document.getElementById('progress-cpu-alert');
+
+const srtPreview              = document.getElementById('srt-preview');
+const copyBtn                 = document.getElementById('copy-btn');
+const downloadBtn             = document.getElementById('download-btn');
+const downloadVideoBtn        = document.getElementById('download-video-btn');
+const previewDownloadVideoBtn = document.getElementById('preview-download-video-btn');
+const resetBtn                = document.getElementById('reset-btn');
+
+// ── 影片燒錄選項 DOM ──────────────────────────────────────────────────
+const burnVideoToggle = document.getElementById('burn-video-toggle');
+const burnOptionsSub  = document.getElementById('burn-options-sub');
+const fontSizeSelect  = document.getElementById('font-size-select');
 
 // ── 影片預覽 DOM ─────────────────────────────────────────────────────
 const videoCard       = document.getElementById('video-card');
@@ -48,17 +67,31 @@ const nowPlayingSub   = document.getElementById('now-playing-sub');
 const nowPlayingText  = document.getElementById('now-playing-text');
 const subToggle       = document.getElementById('sub-toggle');
 
-// ── API Key DOM ───────────────────────────────────────────────────────
+// ── 引擎設定 DOM ─────────────────────────────────────────────────────
 const apikeyHeader      = document.getElementById('apikey-header');
 const apikeyBody        = document.getElementById('apikey-body');
 const apikeyChevron     = document.getElementById('apikey-chevron');
+const engineBadge       = document.getElementById('engine-badge');
+
+const tabOllama         = document.getElementById('tab-ollama');
+const tabGemini         = document.getElementById('tab-gemini');
+const tabGoogle         = document.getElementById('tab-google');
+const panelOllama       = document.getElementById('panel-ollama');
+const panelGemini       = document.getElementById('panel-gemini');
+const panelGoogle       = document.getElementById('panel-google');
+
+const ollamaModelInput  = document.getElementById('ollama-model-input');
+const ollamaUrlInput    = document.getElementById('ollama-url-input');
+const ollamaTestBtn     = document.getElementById('ollama-test-btn');
+const ollamaStatus      = document.getElementById('ollama-status');
+const ollamaDatalist    = document.getElementById('ollama-model-suggestions');
+
 const apikeyInput       = document.getElementById('apikey-input');
 const apikeyEye         = document.getElementById('apikey-eye');
 const apikeyValidateBtn = document.getElementById('apikey-validate-btn');
 const apikeyClearBtn    = document.getElementById('apikey-clear-btn');
 const apikeyStatus      = document.getElementById('apikey-status');
 const modelInput        = document.getElementById('model-input');
-const engineBadge       = document.getElementById('engine-badge');
 
 // ── 狀態 ──────────────────────────────────────────────────────────────
 let selectedFile    = null;
@@ -67,7 +100,7 @@ let pollTimer       = null;
 let pollCount       = 0;
 let videoObjectUrl  = null;  // 影片 ObjectURL（需手動釋放）
 let vttObjectUrl    = null;  // WebVTT ObjectURL（需手動釋放）
-let geminiApiKey    = '';    // 當前 Gemini API Key
+let currentEngine   = 'ollama'; // 'ollama' | 'gemini' | 'google'
 
 // ── 工具函式 ──────────────────────────────────────────────────────────
 
@@ -89,6 +122,41 @@ function formatBytes(bytes) {
   if (bytes < 1024)        return `${bytes} B`;
   if (bytes < 1048576)     return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+function formatDuration(sec) {
+  if (sec === undefined || sec === null || isNaN(sec) || Number(sec) <= 0) return '—';
+  const num = Number(sec);
+  if (num < 60) return `${num.toFixed(1)} 秒`;
+  const mins = Math.floor(num / 60);
+  const secs = (num % 60).toFixed(1);
+  return `${mins} 分 ${secs} 秒`;
+}
+
+// ── 即時計時器 ────────────────────────────────────────────────────────
+let timerInterval    = null;
+let processStartTime = 0;
+
+function startLiveTimer() {
+  processStartTime = Date.now();
+  clearInterval(timerInterval);
+  updateLiveTimer();
+  timerInterval = setInterval(updateLiveTimer, 200);
+}
+
+function updateLiveTimer() {
+  const elapsedMs = Date.now() - processStartTime;
+  const totalSecs = Math.floor(elapsedMs / 1000);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
+  if (progressTimer) {
+    progressTimer.textContent = `⏱️ 處理耗時：${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+}
+
+function stopLiveTimer() {
+  clearInterval(timerInterval);
+  timerInterval = null;
 }
 
 function showToast(msg, duration = 2500) {
@@ -191,6 +259,13 @@ dropZone.addEventListener('drop', (e) => {
   if (file) handleFileSelect(file);
 });
 
+// ── 燒錄設定事件監聽 ──────────────────────────────────────────────────
+if (burnVideoToggle && burnOptionsSub) {
+  burnVideoToggle.addEventListener('change', () => {
+    burnOptionsSub.style.display = burnVideoToggle.checked ? 'flex' : 'none';
+  });
+}
+
 // ── 上傳與開始處理 ────────────────────────────────────────────────────
 
 startBtn.addEventListener('click', startProcessing);
@@ -200,11 +275,13 @@ async function startProcessing() {
 
   startBtn.disabled = true;
   errorBox.hidden = true;
+  if (progressCpuAlert) progressCpuAlert.hidden = true;
 
-  // 顯示進度卡片
+  // 顯示進度卡片並啟動即時計時
   showCard(progressCard);
   setProgress(0, '上傳影片中...');
   setStageIndicator(0);
+  startLiveTimer();
 
   // 建立上傳遮罩
   const overlay = createUploadOverlay();
@@ -214,11 +291,24 @@ async function startProcessing() {
   try {
     const formData = new FormData();
     formData.append('file', selectedFile);
-    // 附帶 Gemini Key 與模型名稱
-    const key   = apikeyInput.value.trim();
-    const model = modelInput.value.trim();
-    if (key) formData.append('gemini_api_key', key);
-    if (model) formData.append('gemini_model', model);
+    formData.append('engine_type', currentEngine);
+
+    const burnVideo = burnVideoToggle ? burnVideoToggle.checked : true;
+    const fontSize  = fontSizeSelect ? fontSizeSelect.value : '20';
+    formData.append('burn_video', burnVideo);
+    formData.append('font_size', fontSize);
+
+    if (currentEngine === 'ollama') {
+      const oModel = ollamaModelInput.value.trim() || 'qwen2.5:7b';
+      const oUrl   = ollamaUrlInput.value.trim() || 'http://localhost:11434';
+      formData.append('ollama_model', oModel);
+      formData.append('ollama_url', oUrl);
+    } else if (currentEngine === 'gemini') {
+      const key   = apikeyInput.value.trim();
+      const model = modelInput.value.trim();
+      if (key) formData.append('gemini_api_key', key);
+      if (model) formData.append('gemini_model', model);
+    }
 
     const res = await fetch(`${API_BASE}/api/upload`, {
       method: 'POST',
@@ -236,10 +326,18 @@ async function startProcessing() {
     const data = await res.json();
     currentJobId = data.job_id;
 
+    if (data.device && progressDeviceBadge) {
+      const isCuda = data.device === 'cuda';
+      progressDeviceBadge.textContent = isCuda ? '⚡ CUDA 加速' : '⚠️ CPU 模式';
+      progressDeviceBadge.classList.toggle('cpu', !isCuda);
+      if (progressCpuAlert) progressCpuAlert.hidden = isCuda;
+    }
+
     setProgress(3, '已上傳，開始處理...');
     startPolling(currentJobId);
 
   } catch (err) {
+    stopLiveTimer();
     overlay.classList.remove('visible');
     setTimeout(() => overlay.remove(), 400);
     showError(err.message);
@@ -270,6 +368,7 @@ function startPolling(jobId) {
 async function pollStatus(jobId) {
   if (pollCount++ > MAX_POLL_TRIES) {
     clearInterval(pollTimer);
+    stopLiveTimer();
     showError('處理超時，請重試');
     return;
   }
@@ -286,11 +385,20 @@ async function pollStatus(jobId) {
     setProgress(pct, stageName);
     setStageIndicator(stageIndex);
 
+    // 運算裝置與警告提示
+    if (data.device && progressDeviceBadge) {
+      const isCuda = data.device === 'cuda';
+      progressDeviceBadge.textContent = isCuda ? '⚡ CUDA 加速' : '⚠️ CPU 模式';
+      progressDeviceBadge.classList.toggle('cpu', !isCuda);
+      if (progressCpuAlert) progressCpuAlert.hidden = isCuda;
+    }
+
     if (data.status === 'completed') {
       clearInterval(pollTimer);
       onCompleted(jobId, data);
     } else if (data.status === 'error') {
       clearInterval(pollTimer);
+      stopLiveTimer();
       showError(data.error || '處理時發生錯誤');
     }
 
@@ -300,15 +408,38 @@ async function pollStatus(jobId) {
 // ── 完成處理 ──────────────────────────────────────────────────────────
 
 async function onCompleted(jobId, jobData) {
-  setProgress(100, '字幕生成完成！');
-  setStageIndicator(5);
+  stopLiveTimer();
+
+  setProgress(100, '字幕與影片生成完成！');
+  setStageIndicator(6);
   statusBadge.textContent = '完成';
   statusBadge.classList.add('status-success');
   statusBadge.style.animation = 'none';
 
-  // 統計資料
+  // 耗時與統計資料
+  const totalSec = jobData.elapsed_total || ((Date.now() - processStartTime) / 1000);
+  if (statTime) statTime.textContent = formatDuration(totalSec);
   statSegments.textContent = jobData.segment_count ?? '—';
-  statFilename.textContent  = jobData.output_filename ?? 'subtitles.srt';
+  if (statFilesize) {
+    statFilesize.textContent = jobData.video_size ? formatBytes(jobData.video_size) : (jobData.output_filename ?? 'subtitles.srt');
+  }
+
+  // 耗時詳細拆解
+  if (timeBreakdown) {
+    if (timeWhisper)     timeWhisper.textContent     = `🎙️ 語音辨識：${formatDuration(jobData.elapsed_whisper)}`;
+    if (timeTranslation) timeTranslation.textContent = `🌸 字幕翻譯：${formatDuration(jobData.elapsed_translation)}`;
+    if (timeBurn) {
+      if (jobData.elapsed_burn) {
+        timeBurn.textContent = `🎞️ 影片燒錄：${formatDuration(jobData.elapsed_burn)}`;
+        timeBurn.style.display = '';
+      } else {
+        timeBurn.style.display = 'none';
+      }
+    }
+    const dev = (jobData.device || 'cuda').toUpperCase();
+    if (timeDevice)      timeDevice.textContent      = `⚡ 運算裝置：${dev}${dev === 'CUDA' ? ' (GPU)' : ' (CPU)'}`;
+    timeBreakdown.hidden = false;
+  }
 
   // 載入 SRT 內容（預覽 + 影片字幕兩用）
   let srtContent = '';
@@ -321,7 +452,37 @@ async function onCompleted(jobId, jobData) {
     }
   } catch (_) {}
 
-  // 下載按鈕
+  // 下載含字幕影片按鈕
+  if (downloadVideoBtn) {
+    if (jobData.has_video) {
+      downloadVideoBtn.style.display = '';
+      downloadVideoBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = `${API_BASE}/api/download/video/${jobId}`;
+        a.download = jobData.video_filename ?? 'video_subtitled.mp4';
+        a.click();
+      };
+    } else {
+      downloadVideoBtn.style.display = 'none';
+    }
+  }
+
+  // 影片卡片頂部下載按鈕
+  if (previewDownloadVideoBtn) {
+    if (jobData.has_video) {
+      previewDownloadVideoBtn.style.display = '';
+      previewDownloadVideoBtn.onclick = () => {
+        const a = document.createElement('a');
+        a.href = `${API_BASE}/api/download/video/${jobId}`;
+        a.download = jobData.video_filename ?? 'video_subtitled.mp4';
+        a.click();
+      };
+    } else {
+      previewDownloadVideoBtn.style.display = 'none';
+    }
+  }
+
+  // 下載 SRT 按鈕
   downloadBtn.onclick = () => {
     const a = document.createElement('a');
     a.href = `${API_BASE}/api/download/${jobId}`;
@@ -331,11 +492,11 @@ async function onCompleted(jobId, jobData) {
 
   // 顯示結果卡片
   showCard(resultCard);
-  showToast('🎉 字幕生成完成！可以下載了');
+  showToast(jobData.has_video ? '🎉 字幕與影片生成完成！已可下載含字幕 MP4' : '🎉 字幕生成完成！可以下載了');
 
   // ── 影片預覽 ─────────────────────────────────────────────────────
   if (selectedFile && srtContent) {
-    setupVideoPreview(selectedFile, srtContent);
+    setupVideoPreview(selectedFile, srtContent, jobId, jobData.has_video);
   }
 }
 
@@ -343,6 +504,7 @@ async function onCompleted(jobId, jobData) {
 
 resetBtn.addEventListener('click', () => {
   clearInterval(pollTimer);
+  stopLiveTimer();
   currentJobId = null;
 
   // 重設進度 UI
@@ -353,6 +515,12 @@ resetBtn.addEventListener('click', () => {
   statusBadge.style.animation = '';
   errorBox.hidden = true;
   srtPreview.textContent = '';
+
+  if (progressTimer) progressTimer.textContent = '⏱️ 處理耗時：00:00';
+  if (progressCpuAlert) progressCpuAlert.hidden = true;
+  if (timeBreakdown) timeBreakdown.hidden = true;
+  if (statTime) statTime.textContent = '—';
+  if (statFilesize) statFilesize.textContent = '—';
 
   // 重設上傳 UI
   clearFile();
@@ -471,34 +639,39 @@ function showError(msg) {
  * @param {File}   file       - 使用者上傳的影片 File 物件
  * @param {string} srtContent - SRT 格式字幕文字
  */
-function setupVideoPreview(file, srtContent) {
+function setupVideoPreview(file, srtContent, jobId = null, hasVideo = false) {
   // 釋放舊的 ObjectURL
   teardownVideoPreview(false);
-
-  // 建立影片 ObjectURL
-  videoObjectUrl = URL.createObjectURL(file);
 
   // 將 SRT 轉換為 WebVTT
   const vttContent = srtToVtt(srtContent);
   const vttBlob    = new Blob([vttContent], { type: 'text/vtt' });
   vttObjectUrl     = URL.createObjectURL(vttBlob);
 
-  // 設定影片來源
-  previewVideo.src = videoObjectUrl;
+  if (hasVideo && jobId) {
+    // 若已成功燒錄字幕影片，直接載入伺服器端 MP4
+    previewVideo.src = `${API_BASE}/api/video/${jobId}`;
+    previewTrack.src = '';
+    previewTrack.src = vttObjectUrl;
+    // 預設設為 hidden 避免與硬字幕重疊，但保留 cue 以供即時追蹤列使用
+    previewTrack.mode = 'hidden';
+  } else if (file) {
+    // 建立本地影片 ObjectURL
+    videoObjectUrl   = URL.createObjectURL(file);
+    previewVideo.src = videoObjectUrl;
 
-  // 設定字幕軌道
-  // 需先移除舊 track 再重新加入，否則瀏覽器不重新載入
-  previewTrack.src     = '';
-  previewTrack.src     = vttObjectUrl;
-  previewTrack.mode    = 'showing';
+    previewTrack.src  = '';
+    previewTrack.src  = vttObjectUrl;
+    previewTrack.mode = 'showing';
 
-  // 等 video metadata 就緒後確認 track 啟用
-  previewVideo.addEventListener('loadedmetadata', () => {
-    const tracks = previewVideo.textTracks;
-    if (tracks.length > 0) {
-      tracks[0].mode = 'showing';
-    }
-  }, { once: true });
+    // 等 video metadata 就緒後確認 track 啟用
+    previewVideo.addEventListener('loadedmetadata', () => {
+      const tracks = previewVideo.textTracks;
+      if (tracks.length > 0) {
+        tracks[0].mode = 'showing';
+      }
+    }, { once: true });
+  }
 
   // 顯示影片卡片
   showCard(videoCard);
@@ -564,18 +737,9 @@ subToggle.addEventListener('change', () => {
   nowPlayingSub.style.opacity = subToggle.checked ? '1' : '0.4';
 });
 
-// ── Gemini API Key 面板 ───────────────────────────────────────────────
+// ── 翻譯引擎面板邏輯 ──────────────────────────────────────────────────
 
-/* 從 sessionStorage 恢復 Key 和 Model */
-(function restoreApiKey() {
-  const savedKey   = sessionStorage.getItem('nihon_gemini_key');
-  const savedModel = sessionStorage.getItem('nihon_gemini_model');
-  if (savedKey)   { apikeyInput.value = savedKey; updateEngineBadge(savedKey); }
-  if (savedModel) { modelInput.value  = savedModel; }
-})();
-
-
-/* 折疊/展開面板 */
+/* 折疊/展開設定卡片 */
 function toggleApikeyPanel(open) {
   const isOpen = open ?? apikeyBody.hidden;
   apikeyBody.hidden = !isOpen;
@@ -588,6 +752,121 @@ apikeyHeader.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleApikeyPanel(); }
 });
 
+/* 切換引擎 Tab */
+function switchEngine(engine) {
+  currentEngine = engine;
+  sessionStorage.setItem('nihon_engine', engine);
+
+  // Tab 樣式
+  tabOllama.classList.toggle('active', engine === 'ollama');
+  tabGemini.classList.toggle('active', engine === 'gemini');
+  tabGoogle.classList.toggle('active', engine === 'google');
+
+  // 面板顯示
+  panelOllama.hidden = engine !== 'ollama';
+  panelGemini.hidden = engine !== 'gemini';
+  panelGoogle.hidden = engine !== 'google';
+
+  updateEngineBadge();
+}
+
+tabOllama.addEventListener('click', () => switchEngine('ollama'));
+tabGemini.addEventListener('click', () => switchEngine('gemini'));
+tabGoogle.addEventListener('click', () => switchEngine('google'));
+
+/* 即時更新 Header 徽章 */
+function updateEngineBadge() {
+  if (currentEngine === 'ollama') {
+    const m = ollamaModelInput.value.trim() || 'qwen2.5:7b';
+    engineBadge.textContent = `🦙 Ollama (${m})`;
+    engineBadge.className = 'engine-badge ollama';
+  } else if (currentEngine === 'gemini') {
+    const key = apikeyInput.value.trim();
+    const m = modelInput.value.trim() || 'gemini-3.1-flash-lite';
+    const hasKey = key && key.length > 10;
+    engineBadge.textContent = hasKey ? `✦ ${m}` : 'Gemini (未填 Key)';
+    engineBadge.className = hasKey ? 'engine-badge gemini' : 'engine-badge';
+  } else {
+    engineBadge.textContent = 'Google Translate';
+    engineBadge.className = 'engine-badge';
+  }
+}
+
+// ── 本地 Ollama 相關 ──────────────────────────────────────────────────
+
+function setOllamaStatus(cls, msg) {
+  ollamaStatus.className = `apikey-status ${cls}`;
+  ollamaStatus.textContent = msg;
+}
+
+/* 自動探測本機 Ollama 狀態與模型清單 */
+async function autoDetectOllama() {
+  const url = ollamaUrlInput.value.trim() || 'http://localhost:11434';
+  try {
+    const res = await fetch(`${API_BASE}/api/ollama/models?url=${encodeURIComponent(url)}`);
+    if (res.ok) {
+      const data = await res.json();
+      if (data.available && data.models?.length > 0) {
+        // 更新 datalist
+        ollamaDatalist.innerHTML = data.models.map(m => `<option value="${m}">`).join('');
+        // 若使用者尚未自行指定模型，自動設定為 qwen2.5:7b 或第一個模型
+        if (!sessionStorage.getItem('nihon_ollama_model')) {
+          const preferred = data.models.find(m => m.includes('qwen2.5:7b') || m.includes('qwen2.5')) || data.default || 'qwen2.5:7b';
+          ollamaModelInput.value = preferred;
+        }
+        setOllamaStatus('ok', `✓ 已連線 Ollama（找到 ${data.models.length} 個模型）`);
+        updateEngineBadge();
+        return;
+      }
+    }
+  } catch (_) {}
+  setOllamaStatus('', '');
+}
+
+/* 測試連線按鈕 */
+ollamaTestBtn.addEventListener('click', async () => {
+  const url   = ollamaUrlInput.value.trim() || 'http://localhost:11434';
+  const model = ollamaModelInput.value.trim() || 'qwen2.5:7b';
+
+  ollamaTestBtn.disabled = true;
+  setOllamaStatus('validating', '⟳ 連線測試中...');
+
+  try {
+    const formData = new FormData();
+    formData.append('ollama_url', url);
+    formData.append('ollama_model', model);
+
+    const res = await fetch(`${API_BASE}/api/validate-ollama`, { method: 'POST', body: formData });
+    const data = await res.json();
+
+    if (res.ok && data.valid) {
+      setOllamaStatus('ok', `✓ 已成功連線至 Ollama (${data.model})`);
+      sessionStorage.setItem('nihon_ollama_model', model);
+      sessionStorage.setItem('nihon_ollama_url', url);
+      updateEngineBadge();
+    } else {
+      throw new Error(data.detail || '連線失敗');
+    }
+  } catch (err) {
+    setOllamaStatus('error', `✗ ${err.message}`);
+  } finally {
+    ollamaTestBtn.disabled = false;
+  }
+});
+
+ollamaModelInput.addEventListener('input', () => {
+  const val = ollamaModelInput.value.trim();
+  if (val) sessionStorage.setItem('nihon_ollama_model', val);
+  updateEngineBadge();
+});
+
+ollamaUrlInput.addEventListener('input', () => {
+  const val = ollamaUrlInput.value.trim();
+  if (val) sessionStorage.setItem('nihon_ollama_url', val);
+});
+
+// ── Gemini 相關 ───────────────────────────────────────────────────────
+
 /* 顯示/隱藏 Key */
 apikeyEye.addEventListener('click', () => {
   const isHidden = apikeyInput.type === 'password';
@@ -595,30 +874,21 @@ apikeyEye.addEventListener('click', () => {
   apikeyEye.textContent = isHidden ? '🙈' : '👁️';
 });
 
-/* Engine badge 即時更新 */
+/* 監聽 Key 輸入 */
 apikeyInput.addEventListener('input', () => {
   const val = apikeyInput.value.trim();
-  updateEngineBadge(val);
-  // 清除舊驗證狀態
+  updateEngineBadge();
   apikeyInput.classList.remove('valid', 'invalid');
   setApikeyStatus('', '');
-  // 存到 sessionStorage
   if (val) sessionStorage.setItem('nihon_gemini_key', val);
   else     sessionStorage.removeItem('nihon_gemini_key');
 });
-
-function updateEngineBadge(key) {
-  const hasKey = key && key.length > 10;
-  const model = modelInput.value.trim() || 'gemini-3.1-flash-lite';
-  engineBadge.textContent = hasKey ? `✦ ${model}` : 'Google Translate';
-  engineBadge.classList.toggle('gemini', hasKey);
-}
 
 modelInput.addEventListener('input', () => {
   const val = modelInput.value.trim();
   if (val) sessionStorage.setItem('nihon_gemini_model', val);
   else     sessionStorage.removeItem('nihon_gemini_model');
-  updateEngineBadge(apikeyInput.value.trim());
+  updateEngineBadge();
 });
 
 function setApikeyStatus(cls, msg) {
@@ -626,7 +896,7 @@ function setApikeyStatus(cls, msg) {
   apikeyStatus.textContent = msg;
 }
 
-/* 驗證按鈕 */
+/* 驗證 Key 按鈕 */
 apikeyValidateBtn.addEventListener('click', async () => {
   const key = apikeyInput.value.trim();
   if (!key) {
@@ -669,7 +939,42 @@ apikeyClearBtn.addEventListener('click', () => {
   apikeyInput.classList.remove('valid', 'invalid');
   modelInput.value  = '';
   setApikeyStatus('', '');
-  updateEngineBadge('');
+  updateEngineBadge();
   sessionStorage.removeItem('nihon_gemini_key');
   sessionStorage.removeItem('nihon_gemini_model');
 });
+
+// ── 初始載入設定 ──────────────────────────────────────────────────────
+
+async function checkSystemHealth() {
+  try {
+    const res = await fetch(`${API_BASE}/api/health`);
+    if (res.ok) {
+      const data = await res.json();
+      const isCpu = Boolean(data.is_cpu || data.device === 'cpu');
+      if (systemCpuWarning) {
+        systemCpuWarning.hidden = !isCpu;
+      }
+      if (isCpu) {
+        showToast('⚠️ 目前系統使用 CPU 模式運算，語音辨識速度較慢', 6000);
+      }
+    }
+  } catch (_) {}
+}
+
+(function initSettings() {
+  const savedEngine = sessionStorage.getItem('nihon_engine') || 'ollama';
+  const savedOllamaModel = sessionStorage.getItem('nihon_ollama_model');
+  const savedOllamaUrl   = sessionStorage.getItem('nihon_ollama_url');
+  const savedKey         = sessionStorage.getItem('nihon_gemini_key');
+  const savedModel       = sessionStorage.getItem('nihon_gemini_model');
+
+  if (savedOllamaModel) ollamaModelInput.value = savedOllamaModel;
+  if (savedOllamaUrl)   ollamaUrlInput.value   = savedOllamaUrl;
+  if (savedKey)         apikeyInput.value      = savedKey;
+  if (savedModel)       modelInput.value       = savedModel;
+
+  switchEngine(savedEngine);
+  autoDetectOllama();
+  checkSystemHealth();
+})();
